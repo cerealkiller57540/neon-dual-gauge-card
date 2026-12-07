@@ -1,5 +1,5 @@
 /**
- * NEON DUAL GAUGE CARD — WEBGL  v2.2.4
+ * NEON DUAL GAUGE CARD — WEBGL  v2.2.6
  * type: custom:neon-dual-gauge-card-webgl
  *
  * WebGL variant of neon-dual-gauge-card: a plasma field between the core and the
@@ -236,7 +236,7 @@
 // CONFIGURATION
 // ============================================================================
 
-const CARD_VERSION = '2.2.4';
+const CARD_VERSION = '2.2.6';
 
 // Device detection — auto-enable debounce on low-power tablets
 const IS_IPAD = /iPad/.test(navigator.userAgent) ||
@@ -315,7 +315,7 @@ function loadConfigFonts(config) {
     if (_loadedFonts.has(font)) continue;
     _loadedFonts.add(font);
 
-    const encoded = font.replace(/ /g, '+');
+    const encoded = encodeURIComponent(font).replace(/%20/g, '+');
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = `https://fonts.googleapis.com/css2?family=${encoded}:wght@300;400;500;600;700&display=swap`;
@@ -2082,6 +2082,42 @@ function ndgReadFx(cfg) {
   return fx;
 }
 
+// Valeurs de config interpolées dans le <style> de cssVariables : un « ;} » y ouvrirait une règle.
+// Valeur refusée = clé retirée (défaut de la card) ; les tailles et pulse_* doivent être des nombres.
+const _NDG_CSS_TOP = {
+  card_background: 'background', custom_background: 'background', custom_gauge_background: 'background',
+  custom_center_background: 'background', custom_text_color: 'color', custom_secondary_text_color: 'color',
+  title_font_color: 'color', title_font_size: 'font-size', title_font_weight: 'font-weight',
+  title_font_family: 'font-family',
+};
+const _NDG_CSS_GAUGE = {
+  value_font_size: 'font-size', unit_font_size: 'font-size',
+  value_font_weight: 'font-weight', unit_font_weight: 'font-weight',
+  value_font_color: 'color', unit_font_color: 'color',
+  value_font_family: 'font-family', unit_font_family: 'font-family',
+};
+const _NDG_NUM_TOP = ['gauge_size', 'inner_gauge_size', 'inner_gauge_radius', 'pulse_speed', 'pulse_min_opacity', 'pulse_intensity'];
+function _ndgCssOk(prop, v) {
+  if (typeof v === 'number') return Number.isFinite(v);
+  if (typeof v !== 'string' || /[<>{};`\\]|\/\*|\*\//.test(v)) return false;
+  return !!globalThis.CSS?.supports?.(prop, v);
+}
+function _ndgNum(o, k) {
+  if (o[k] == null || o[k] === '') return;
+  const n = typeof o[k] === 'number' ? o[k] : (/^\s*-?\d*\.?\d+\s*$/.test(String(o[k])) ? parseFloat(o[k]) : NaN);
+  if (Number.isFinite(n)) o[k] = n; else delete o[k];
+}
+function _ndgCssCfg(cfg) {
+  for (const [k, prop] of Object.entries(_NDG_CSS_TOP)) if (cfg[k] != null && cfg[k] !== '' && !_ndgCssOk(prop, cfg[k])) delete cfg[k];
+  for (const k of _NDG_NUM_TOP) _ndgNum(cfg, k);
+  for (const g of cfg.gauges || []) {
+    for (const [k, prop] of Object.entries(_NDG_CSS_GAUGE)) if (g[k] != null && g[k] !== '' && !_ndgCssOk(prop, g[k])) delete g[k];
+    _ndgNum(g, 'led_size');
+    // markers est le tableau de la config d'origine (non copié) : en faire un nouveau
+    if (Array.isArray(g.markers)) g.markers = g.markers.map(m => (m && m.color != null && m.color !== '' && !_ndgCssOk('color', m.color)) ? { ...m, color: undefined } : m);
+  }
+}
+
 function parseDualConfig(config) {
   if (!config.gauges || !Array.isArray(config.gauges) || config.gauges.length !== 2) {
     throw new Error(_t("La configuration 'gauges' doit contenir exactement 2 configurations de gauge."));
@@ -2126,6 +2162,8 @@ function parseDualConfig(config) {
 
   // Réglages WebGL (plasma_*, halo_*) : cf NDG_PLASMA / NDG_HALO / NDG_MODES
   parsedConfig.fx = ndgReadFx(config);
+
+  _ndgCssCfg(parsedConfig);
 
   // Load any custom Google Fonts referenced in the config
   loadConfigFonts(parsedConfig);
