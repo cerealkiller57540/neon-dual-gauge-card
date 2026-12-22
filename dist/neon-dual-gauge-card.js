@@ -1,5 +1,5 @@
 /**
- * NEON DUAL GAUGE CARD — WEBGL  v2.2.7
+ * NEON DUAL GAUGE CARD — WEBGL  v2.2.8
  * type: custom:neon-dual-gauge-card-webgl
  *
  * WebGL variant of neon-dual-gauge-card: a plasma field between the core and the
@@ -236,7 +236,7 @@
 // CONFIGURATION
 // ============================================================================
 
-const CARD_VERSION = '2.2.7';
+const CARD_VERSION = '2.2.8';
 
 // Device detection — auto-enable debounce on low-power tablets
 const IS_IPAD = /iPad/.test(navigator.userAgent) ||
@@ -2758,6 +2758,7 @@ function ndgRingInfo(st, cfg) {
 /* ── i18n FR/EN : la clé est la chaîne française (le français s'affiche tel quel) ── */
 let _lang = /^fr/i.test(document.documentElement.lang || '') ? 'fr' : 'en';   // HA pose <html lang> ; hass.language fait foi ensuite
 const _EN = {
+  'Apparence': 'Appearance',
  "LEDs": "LEDs",
  "Zones & marqueurs": "Zones & markers",
  "Typographie": "Typography",
@@ -3866,6 +3867,18 @@ class NeonDualGaugeCardWebglEditor extends HTMLElement {
       });
     });
 
+    this._group('Apparence', false, () => {
+      this._select('card_theme', 'Thème carte', NDG_THEMES, 'Défaut');
+      this._text('title_font_family', 'Police du titre', 'inherit');
+      this._color('custom_background', 'Fond personnalisé', null, '#1a1a1a');
+      this._color('custom_gauge_background', 'Fond jauge', null, 'radial-gradient(...)');
+      this._color('custom_center_background', 'Fond centre', null, 'radial-gradient(...)');
+      this._color('custom_text_color', 'Couleur texte', null, '#ffffff');
+      this._color('custom_secondary_text_color', 'Couleur texte secondaire', null, '#cccccc');
+      this._toggle('hide_shadows', 'Masquer ombres', false);
+      this._toggle('hide_card', 'Masquer cadre', false);
+    });
+
     this._group('Effets visuels', false, () => {
       this._toggle('enable_custom_effects', 'Effets visuels', true);
       this._toggle('enable_glitch_hover', 'Effet glitch survol', true);
@@ -3911,18 +3924,6 @@ class NeonDualGaugeCardWebglEditor extends HTMLElement {
           { value: 'freeze', label: 'halo figé' }, { value: 'fade', label: 'éteint avec le plasma' }]);
         NDG_HALO.filter(d => d.g === 'g').forEach(d => this._fxRange(d.k, d));
       });
-    });
-
-    this._group('Thème carte', false, () => {
-      this._select('card_theme', 'Thème carte', NDG_THEMES, 'Défaut');
-      this._text('title_font_family', 'Police du titre', 'inherit');
-      this._color('custom_background', 'Fond personnalisé', null, '#1a1a1a');
-      this._color('custom_gauge_background', 'Fond jauge', null, 'radial-gradient(...)');
-      this._color('custom_center_background', 'Fond centre', null, 'radial-gradient(...)');
-      this._color('custom_text_color', 'Couleur texte', null, '#ffffff');
-      this._color('custom_secondary_text_color', 'Couleur texte secondaire', null, '#cccccc');
-      this._toggle('hide_shadows', 'Masquer ombres', false);
-      this._toggle('hide_card', 'Masquer cadre', false);
     });
 
     this._group('Performance', false, () => {
