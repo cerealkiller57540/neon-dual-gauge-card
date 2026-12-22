@@ -1,5 +1,5 @@
 /**
- * NEON DUAL GAUGE CARD — WEBGL  v2.2.6
+ * NEON DUAL GAUGE CARD — WEBGL  v2.2.7
  * type: custom:neon-dual-gauge-card-webgl
  *
  * WebGL variant of neon-dual-gauge-card: a plasma field between the core and the
@@ -236,7 +236,7 @@
 // CONFIGURATION
 // ============================================================================
 
-const CARD_VERSION = '2.2.6';
+const CARD_VERSION = '2.2.7';
 
 // Device detection — auto-enable debounce on low-power tablets
 const IS_IPAD = /iPad/.test(navigator.userAgent) ||
@@ -3546,7 +3546,8 @@ class NeonDualGaugeCardWebglEditor extends HTMLElement {
   _resolveColor(css) {
     try {
       const probe = document.createElement('span');
-      probe.style.cssText = `color:${css};position:absolute;left:-9999px;top:-9999px`;
+      probe.style.cssText = 'position:absolute;left:-9999px;top:-9999px';
+      probe.style.color = css;
       this.appendChild(probe);
       const rgb = getComputedStyle(probe).color; probe.remove();
       const m = rgb.match(/(\d+),\s*(\d+),\s*(\d+)/);
