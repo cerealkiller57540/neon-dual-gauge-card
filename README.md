@@ -140,7 +140,7 @@ About thirty more `plasma_*` and `halo_*` settings (roughness, frequency, reach,
 
 **Does the card contact Google Fonts?** Not by default. Fonts inherit from your theme, and no request leaves your Home Assistant. Only if you set a custom font name in `title_font_family`, `value_font_family` or `unit_font_family` (a name that is not a system font) does the card load that family from `fonts.googleapis.com`. Use a system font or `inherit` to keep everything local.
 
-**Which theme is in the screenshots?** Neo Tokyo, the author's own dark theme (not published). The card works with any theme.
+**Which theme is in the screenshots?** A pink and violet dark theme from the author's own collection (not published). The card works with any theme.
 
 ## 🙏 Credits
 
