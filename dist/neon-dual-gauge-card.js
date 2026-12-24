@@ -1,5 +1,5 @@
 /**
- * NEON DUAL GAUGE CARD — WEBGL  v2.2.8
+ * NEON DUAL GAUGE CARD — WEBGL  v2.2.9
  * type: custom:neon-dual-gauge-card-webgl
  *
  * WebGL variant of neon-dual-gauge-card: a plasma field between the core and the
@@ -236,7 +236,7 @@
 // CONFIGURATION
 // ============================================================================
 
-const CARD_VERSION = '2.2.8';
+const CARD_VERSION = '2.2.9';
 
 // Device detection — auto-enable debounce on low-power tablets
 const IS_IPAD = /iPad/.test(navigator.userAgent) ||
@@ -3773,6 +3773,7 @@ class NeonDualGaugeCardWebglEditor extends HTMLElement {
       .row label { flex:0 0 160px;font-size:12px;color:var(--ned-label); }
       .row label .mdi-link { color:var(--primary-color);font-size:9px;text-transform:none;letter-spacing:0; }
       .field-wrap { flex:1;min-width:0;display:flex; }
+      input[type=number]::-webkit-inner-spin-button { opacity:1; }
       input[type=text],input[type=number],select,textarea { flex:1;width:100%;padding:4px 8px;border:1px solid var(--ned-line);border-radius:4px;background:var(--card-background-color);color:var(--primary-text-color);font-size:12px;outline:none;box-sizing:border-box; }
       textarea { font-family:monospace;min-height:70px;resize:vertical; }
       select { cursor:pointer; }
@@ -3936,6 +3937,76 @@ class NeonDualGaugeCardWebglEditor extends HTMLElement {
 }
 
 if (!customElements.get("neon-dual-gauge-card-webgl-editor")) {
+  // Champs numériques à flèches : clé → { base, pas, min, max, px }.
+  // base = valeur réelle quand le champ est vide (nombre, ou fonction de n(clé) pour un défaut qui dépend d'un autre champ).
+  // px = CSS posé tel quel par la card : un nombre nu reçoit l'unité.
+  // Une valeur en em, rem ou clamp() garde un champ texte : un type=number l'afficherait vide.
+  ((Editor, table) => {
+    const P = Editor.prototype, NB = /^\s*(-?(?:\d+\.?\d*|\.\d+))\s*(?:px)?\s*$/;
+    const nb = v => { const m = NB.exec(v ?? ''); return m ? +m[1] : null; };
+    const cle = el => (el.dataset.section ? el.dataset.section + '.' : '') + (el.dataset.key || el.dataset.k || '');
+    const def = k => table[k] || table[k.replace(/\.\d+\./, '.*.')];
+    const champs = ed => [...(ed.shadowRoot || ed).querySelectorAll('input')].filter(el => /^(text|number)$/.test(el.type) && def(cle(el)));
+    const libre = el => el.getRootNode().activeElement !== el;
+    const base = (ed, k) => {
+      const b = def(k)?.base;
+      return typeof b === 'function' ? b(q => nb(champs(ed).find(el => cle(el) === q)?.value) ?? base(ed, q), ed) : b;
+    };
+    const montre = ed => champs(ed).filter(libre).forEach(el => {
+      const k = cle(el), d = def(k), v = String(el.value).trim(), n = nb(v);
+      el.type = v && n === null ? 'text' : 'number';
+      if (d.pas != null) el.step = d.pas;
+      if (d.min != null) el.min = d.min;
+      if (d.max != null) el.max = d.max;
+      el.value = n ?? v;
+      if (d.base != null) el.placeholder = base(ed, k);
+    });
+    // champ vide : les flèches partent du défaut affiché, pas de zéro
+    const amorce = (ed, el) => {
+      if (el?.type !== 'number' || el.value !== '' || el.validity.badInput) return;
+      const b = base(ed, cle(el)) ?? nb(el.placeholder);
+      if (b != null) { el.value = b; el._amorce = true; }
+    };
+    const branche = ed => {
+      if (ed._fleches) return;
+      ed._fleches = true;
+      const r = ed.shadowRoot || ed;
+      r.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.offsetX > e.target.offsetWidth - 28) amorce(ed, e.target); }, true);
+      r.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') amorce(ed, e.target); }, true);
+      r.addEventListener('input', e => { e.target._amorce = false; }, true);
+      const annule = e => { if (e.target._amorce) { e.target.value = ''; e.target._amorce = false; } };
+      r.addEventListener('pointerup', annule, true);
+      r.addEventListener('focusout', e => { annule(e); setTimeout(() => montre(ed)); });
+    };
+    for (const m of ['_render', '_renderEditor', '_build', '_syncValues', '_sync', '_buildEditor', '_syncEditor']) {
+      const f = P[m];
+      if (f) P[m] = function (...a) {
+        champs(this).filter(libre).forEach(el => { el.type = 'text'; });
+        const r = f.apply(this, a);
+        branche(this); montre(this);
+        return r;
+      };
+    }
+    if (Object.values(table).some(d => d.px)) {
+      const f = P._set;
+      P._set = function (k, v, ...a) { return f.call(this, k, def(k)?.px && v !== '' && nb(v) !== null ? nb(v) + 'px' : v, ...a); };
+    }
+  })(NeonDualGaugeCardWebglEditor, {
+    gauge_size: { base: 200, pas: 5 },
+    inner_gauge_size: { base: n => Math.round(n('gauge_size') * 0.65), pas: 5, min: 10 },
+    inner_gauge_radius: { base: n => Math.round(n('inner_gauge_size') / 2), pas: 1, min: 5 },
+    'gauges.0.led_size': { base: 8, pas: 1, min: 3, max: 15 },
+    'gauges.0.markers_radius': { base: n => n('inner_gauge_radius'), pas: 1, min: 1 },
+    'gauges.1.markers_radius': { base: n => Math.round(n('gauge_size') / 2), pas: 1, min: 1 },
+    'gauges.0.value_font_size': { base: (n, ed) => ed._config.primary_gauge === 'outer' ? 19 : 24, pas: 1, min: 6, px: 1 },
+    'gauges.0.unit_font_size': { base: (n, ed) => ed._config.primary_gauge === 'outer' ? 13 : 14, pas: 1, min: 6, px: 1 },
+    'gauges.1.value_font_size': { base: (n, ed) => ed._config.primary_gauge === 'outer' ? n('gauges.0.value_font_size') : Math.max(Math.round(n('gauges.0.value_font_size') * 0.8), 16), pas: 1, min: 6, px: 1 },
+    'gauges.1.unit_font_size': { base: (n, ed) => ed._config.primary_gauge === 'outer' ? n('gauges.0.unit_font_size') : Math.max(Math.round(n('gauges.0.unit_font_size') * 0.9), 12), pas: 1, min: 6, px: 1 },
+    'gauges.0.value_font_weight': { base: 700, pas: 100, min: 100, max: 900 },
+    'gauges.0.unit_font_weight': { base: 400, pas: 100, min: 100, max: 900 },
+    'gauges.1.value_font_weight': { base: (n, ed) => ed._config.primary_gauge === 'outer' ? 700 : n('gauges.0.value_font_weight'), pas: 100, min: 100, max: 900 },
+    'gauges.1.unit_font_weight': { base: (n, ed) => ed._config.primary_gauge === 'outer' ? 400 : n('gauges.0.unit_font_weight'), pas: 100, min: 100, max: 900 },
+  });
   customElements.define("neon-dual-gauge-card-webgl-editor", NeonDualGaugeCardWebglEditor);
 }
 
